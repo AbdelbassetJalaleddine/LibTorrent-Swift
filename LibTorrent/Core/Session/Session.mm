@@ -412,6 +412,12 @@ std::unordered_map<lt::sha1_hash, std::unordered_map<std::string, std::unordered
                             [self handleTrackerAlert: (lt::tracker_alert *)alert];
                         } break;
 
+                        case lt::storage_moved_alert::alert_type:
+                        case lt::storage_moved_failed_alert::alert_type: {
+                            [self handleStorageMovedAlert:(lt::torrent_alert *)alert
+                                                succeeded:alert->type() == lt::storage_moved_alert::alert_type];
+                        } break;
+
                         case lt::external_ip_alert::alert_type: {
                             [self handleExternalIPAlert: (lt::external_ip_alert *)alert];
                         } break;
@@ -666,6 +672,22 @@ std::unordered_map<lt::sha1_hash, std::unordered_map<std::string, std::unordered
                         operation:@"recoverTorrentError"
                           message:@"Unknown C++ exception"];
     }
+}
+
+- (void)handleStorageMovedAlert:(lt::torrent_alert *)alert succeeded:(BOOL)succeeded {
+    auto th = alert->handle;
+    if (!th.is_valid()) { return; }
+
+    auto hashes = [[TorrentHashes alloc] initWith:th.info_hashes()];
+    TorrentHandle *torrentHandle = _torrentsMap[hashes];
+    if (torrentHandle == nil) { return; }
+
+    if (!succeeded) {
+        NSString *message = [NSString stringWithUTF8String:alert->message().c_str()] ?: @"Moving the files failed";
+        NSLog(@"TorrentKit - %@", message);
+        [self reportErrorWithCode:ErrorCodeLibtorrentOperationFailed operation:@"moveStorage" message:message];
+    }
+    [torrentHandle finishStorageMove:succeeded];
 }
 
 - (void)torrentSaveFastResume:(lt::save_resume_data_alert *)alert {

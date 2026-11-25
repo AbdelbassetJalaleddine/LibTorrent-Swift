@@ -33,6 +33,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readwrite, nullable) NSUUID* storageUUID;
 @property (readwrite) TorrentHandleSnapshot* snapshot;
 
+/// Storage a move was requested to; applied when libtorrent reports the move done.
+@property (nullable) NSUUID* pendingStorageUUID;
+@property BOOL hasPendingStorageMove;
+- (void)finishStorageMove:(BOOL)succeeded;
+
 - (instancetype)initWith:(lt::torrent_handle)torrentHandle inSession:(Session *)session;
 - (void)applyPriorityConfiguration;
 - (void)applyPriorityConfigurationWithFilePriorities:(const std::vector<lt::download_priority_t> &)filePriorities

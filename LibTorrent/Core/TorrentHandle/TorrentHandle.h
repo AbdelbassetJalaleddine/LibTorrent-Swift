@@ -53,6 +53,12 @@ NS_SWIFT_NAME(TorrentHashes)
 - (void)forceReannounce;
 - (void)forceReannounce:(int)index;
 
+/// Moves the torrent's files to another storage (nil = the session's default
+/// download folder) and keeps its progress. The move runs in the background;
+/// the torrent's storage only changes once libtorrent reports it moved, so a
+/// failed move leaves the torrent where it was.
+- (void)moveStorageTo:(NSUUID * _Nullable)storage NS_SWIFT_NAME(moveStorage(to:));
+
 - (void)updateSnapshot;
 @end
 

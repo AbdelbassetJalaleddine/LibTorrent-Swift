@@ -377,6 +377,46 @@ static std::vector<lt::download_priority_t> piecePrioritiesForFiles(
     }];
 }
 
+- (void)moveStorageTo:(NSUUID * _Nullable)storage {
+    NSString *path = _session.downloadPath;
+    if (storage != nil) {
+        StorageModel *storageModel = _session.storages[storage];
+        if (storageModel == nil || !storageModel.allowed || storageModel.URL.path == nil) { return; }
+        path = storageModel.URL.path;
+    }
+    if (path == nil) { return; }
+
+    [self performOperation:@"moveStorage" action:^(lt::torrent_handle const &handle) {
+        self.pendingStorageUUID = storage;
+        self.hasPendingStorageMove = YES;
+        // Files that already exist at the destination are replaced, so the
+        // torrent ends up exactly as it was in the old location.
+        handle.move_storage(path.UTF8String, lt::move_flags_t::always_replace_files);
+    }];
+}
+
+- (void)finishStorageMove:(BOOL)succeeded {
+    NSUUID *storage = nil;
+    @synchronized (self) {
+        if (!self.hasPendingStorageMove) { return; }
+        storage = self.pendingStorageUUID;
+        self.hasPendingStorageMove = NO;
+        self.pendingStorageUUID = nil;
+    }
+
+    // The storage is only changed after a successful move, so the saved
+    // resume data always points at the folder the files are really in.
+    if (succeeded) {
+        self.storageUUID = storage;
+    }
+
+    [self performOperation:@"finishStorageMove" action:^(lt::torrent_handle const &handle) {
+        handle.save_resume_data();
+        handle.post_status();
+    }];
+    [self updateSnapshot];
+}
+
 - (void)updateSnapshot {
     @synchronized (self) {
         auto torrentHandle = _torrentHandle;
