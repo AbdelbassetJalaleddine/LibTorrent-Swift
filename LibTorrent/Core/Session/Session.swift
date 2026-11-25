@@ -7,6 +7,11 @@
 
 import Foundation
 
+/// Folders whose security-scoped access is currently open.
+private enum StorageAccess {
+    nonisolated(unsafe) static var accessedPaths: Set<String> = []
+}
+
 @objc public extension StorageModel {
     @discardableResult
     func resolveSequrityScopes() -> Bool {
@@ -16,13 +21,24 @@ import Foundation
             url = try URL(resolvingBookmarkData: pathBookmark, bookmarkDataIsStale: &isStale)
             resolved = true
 
-            allowed = url.startAccessingSecurityScopedResource()
-            defer { url.stopAccessingSecurityScopedResource() }
+            // Keep access to the folder for as long as the app runs: libtorrent
+            // reads and writes the torrent files there at any time. (Stopping the
+            // access right away made every file operation fail with "Operation
+            // not permitted" after the app restarted, so torrents in custom
+            // storages hung in "Checking files".) Started once per folder, so
+            // repeated calls don't stack up.
+            if StorageAccess.accessedPaths.contains(url.path) {
+                allowed = true
+            } else {
+                allowed = url.startAccessingSecurityScopedResource()
+                if allowed { StorageAccess.accessedPaths.insert(url.path) }
+            }
             print("Path - \(url) | write permissions - \(allowed)")
 
-            // No idea what stale really is and what to do with it
+            // The bookmark is outdated (e.g. the folder moved): save a fresh one.
+            // A full bookmark (not .minimalBookmark) keeps the access permission.
             if isStale {
-                let newBookmark = try url.bookmarkData(options: [.minimalBookmark])
+                let newBookmark = try url.bookmarkData(options: [])
                 pathBookmark = newBookmark
             }
 
