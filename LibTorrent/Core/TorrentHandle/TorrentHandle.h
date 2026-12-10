@@ -31,6 +31,7 @@ NS_SWIFT_NAME(TorrentHashes)
 @property (readonly, nullable) NSUUID* storageUUID;
 @property (readonly) TorrentHashes *infoHashes;
 @property (readonly) BOOL isPrivate;
+@property (readonly) BOOL canImportTrackerList;
 
 @property (readonly) Session* session;
 @property (readonly) TorrentHandleSnapshot* snapshot;
@@ -49,6 +50,7 @@ NS_SWIFT_NAME(TorrentHashes)
 - (void)setAllFilesPriority:(FilePriority)priority;
 
 - (void)addTracker:(NSString *)url;
+- (void)importTrackerList:(NSArray<NSString *> *)urls;
 - (void)removeTrackers:(NSArray<NSString *> *)urls;
 - (void)forceReannounce;
 - (void)forceReannounce:(int)index;

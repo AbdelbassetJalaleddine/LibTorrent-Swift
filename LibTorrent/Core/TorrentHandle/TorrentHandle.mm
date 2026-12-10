@@ -19,6 +19,11 @@
 
 typedef void (^TorrentHandleOperation)(lt::torrent_handle const &handle);
 
+static bool canImportTrackerList(lt::torrent_handle const &handle) {
+    auto info = handle.torrent_file();
+    return info && info->is_valid() && !info->priv();
+}
+
 @interface TorrentHandle (SafeOperations)
 - (void)performOperation:(NSString *)operation action:(TorrentHandleOperation)action;
 - (void)reportException:(std::exception const &)exception operation:(NSString *)operation;
@@ -160,6 +165,14 @@ static std::vector<lt::download_priority_t> piecePrioritiesForFiles(
     [self performOperation:@"isPrivate" action:^(lt::torrent_handle const &handle) {
         auto torrentInfo = handle.torrent_file();
         result = torrentInfo != nullptr && torrentInfo->priv();
+    }];
+    return result;
+}
+
+- (BOOL)canImportTrackerList {
+    __block BOOL result = NO;
+    [self performOperation:@"canImportTrackerList" action:^(lt::torrent_handle const &handle) {
+        result = canImportTrackerList(handle);
     }];
     return result;
 }
@@ -349,6 +362,16 @@ static std::vector<lt::download_priority_t> piecePrioritiesForFiles(
 - (void)addTracker:(NSString *)url {
     [self performOperation:@"addTracker" action:^(lt::torrent_handle const &handle) {
         handle.add_tracker(lt::announce_entry(url.UTF8String));
+    }];
+}
+
+- (void)importTrackerList:(NSArray<NSString *> *)urls {
+    [self performOperation:@"importTrackerList" action:^(lt::torrent_handle const &handle) {
+        if (!canImportTrackerList(handle)) return;
+
+        for (NSString *url in urls) {
+            handle.add_tracker(lt::announce_entry(url.UTF8String));
+        }
     }];
 }
 
