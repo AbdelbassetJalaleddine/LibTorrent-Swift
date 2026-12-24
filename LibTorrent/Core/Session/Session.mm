@@ -67,7 +67,10 @@ static lt::add_torrent_params magnetParams(lt::torrent_handle const &handle) {
 @implementation StorageModel : NSObject
 @end
 
-@implementation Session : NSObject
+@implementation Session {
+    lt::address _lastExternalIPv4;
+    lt::address _lastExternalIPv6;
+}
 
 std::unordered_map<lt::sha1_hash, std::unordered_map<std::string, std::unordered_map<lt::tcp::endpoint, std::unordered_map<int, int>>>> updatedTrackerStatuses;
 
@@ -131,7 +134,7 @@ std::unordered_map<lt::sha1_hash, std::unordered_map<std::string, std::unordered
             if (!handle.is_valid()) { continue; }
 
             try {
-                handle.force_reannounce(0, -1, lt::torrent_handle::ignore_min_interval);
+                handle.force_reannounce();
             } catch (std::exception const &exception) {
                 NSString *message = [NSString stringWithUTF8String:exception.what()] ?: @"Unknown C++ exception";
                 [self reportErrorWithCode:ErrorCodeLibtorrentOperationFailed
@@ -577,13 +580,15 @@ std::unordered_map<lt::sha1_hash, std::unordered_map<std::string, std::unordered
 }
 
 -(void)handleExternalIPAlert:(lt::external_ip_alert *)alert {
-    auto externalIP = [[NSString alloc] initWithUTF8String: alert->external_address.to_string().c_str()];
-    if (_lastExternalIP != externalIP) {
-        if (_lastExternalIP != NULL) // Probably need add isReannounceWhenAddressChangedEnabled setting
-            [self reannounceToAllTrackers];
-        _lastExternalIP = externalIP;
-    }
+    lt::address const &externalIP = alert->external_address;
+    if (externalIP.is_unspecified()) return;
 
+    auto &previousIP = externalIP.is_v4() ? _lastExternalIPv4 : _lastExternalIPv6;
+    if (previousIP == externalIP) return;
+
+    bool const addressChanged = !previousIP.is_unspecified();
+    previousIP = externalIP;
+    if (addressChanged) [self reannounceToAllTrackers];
 }
 
 - (void)torrentRemoved:(lt::torrent_handle)handle {
